@@ -69,7 +69,7 @@ Steuerung → (3) Autopilot und Pause → (4) Medien → (5) visuelle Extras.
 | M | Musik an/aus |
 | U | Untertitel an/aus |
 | G | Kulleraugen und Brauen an/aus |
-| K | Körper wechseln (Strick, Hoodie, Klassik) |
+| K | Körper wechseln (Overshirt, Klassik, Strick, Hoodie) |
 | Shift+N | ganzen Abschnitt überspringen |
 | O | Autopilot an/aus (Tastendruck A/D übernimmt manuell) |
 | 1 / 2 / 3 | Notfall: Raum direkt starten |

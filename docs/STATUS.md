@@ -21,7 +21,7 @@ Live unter **https://brainfood.hoffja.de** (Passwortschutz, Zugang siehe unten).
 | Shift+N | ganzen Abschnitt überspringen |
 | P / Esc | Pause (im Pausemenü: R Raum neu, O Autopilot) |
 | O | Autopilot an/aus. Ein Tastendruck auf A/D übernimmt sofort manuell |
-| M / U / G / K | Musik / Untertitel (standardmäßig aus, eingeschaltet auf Englisch) / Kulleraugen und Brauen / Körper (Strick, Hoodie, Klassik) |
+| M / U / G / K | Musik / Untertitel (standardmäßig aus, eingeschaltet auf Englisch) / Kulleraugen und Brauen / Körper (Overshirt, Klassik, Strick, Hoodie) |
 | V | Stimmfilter an/aus: etwas wärmer und weicher, gleiche Lautstärke. Die Wahl merkt sich der Browser. |
 | 1 2 3 | Notfall: Raum direkt starten |
 | F / H | Vollbild / Hilfe |
@@ -34,7 +34,7 @@ Bedienleiste und Mauszeiger blenden sich nach 2,5 s Mausruhe aus.
 - **Raum 1 (Spielefusionen):** Mikrofon mit E, Agenda leuchtet satzgenau auf, 4 Fusionsbilder mit recherchierten Bildunterschriften und Quellen. Danach Definition Reverse Engineering, die Rolle der KI und die Tür.
 - **Raum 2 (Compiler-Labor):** Die Figur tippt am Schreibtisch-PC den Quellcode (Monitor und Quellcode-Feld zeigen ihn mit), kündigt dann den Compiler an und springt auf Knopf 1. Die Figur zerfällt in Bits, der Monitor wechselt zu Nullen und Einsen, Maschinencode (echte x86-Bytes), „ausgeliefert“. Sprung auf Knopf 2: rekonstruierter Code („nicht das Original“), KI-Annotation, Mechanik-Transfer zwischen zwei Mini-Spielen, **Jannik-Gag** mit Zwinkern, Spiele-Brücke, Clean-Room-Diagramm mit Trennwand.
 - **Raum 3 (Software-Atelier):** ArtCraft-Knopf, die 7 „Craft Apps“ mit offiziellen Icons zählen hoch, PhotoCraft-Screenshot, „laut Entwicklern: Clean Room“ und „laut Projekt: kein Vollersatz“. Dann Ausblick, Recht (Nachbauen ≠ Kopieren, keine Rechtsberatung), offene Frage, Schlussgedanke.
-- **Extras:** Retro-Bootscreen, Glitch-Türwechsel, Figur wird kompiliert, Level-Complete-Abspann mit animiertem Kopf und Quellen, dazu 64-Bit-Körper (Strick als Standard, Hoodie, Klassik).
+- **Extras:** Retro-Bootscreen, Glitch-Türwechsel, Figur wird kompiliert, Level-Complete-Abspann mit animiertem Kopf und Quellen, dazu 64-Bit-Körper (Overshirt wie auf hoffja.de als Standard, Strick, Hoodie, Klassik). Beim Overshirt sitzt der Kopf ohne Hals im Rumpf.
 - **Kopf:** dein Foto mit Klappmund im South-Park-Stil, Kulleraugen mit Trägheit, Blinzeln, dicke Brauen mit Gesten. Mit Audio steuert die Lautstärke den Mund.
 - **Ton:** dezente CC0-Geräusche und eine 8-Bit-Bossa-Nova. Die Musik wird beim Sprechen leiser. **Stimmfilter** (Taste V, Knopf oben), standardmäßig an.
 - **Werkzeuge:** Timing-Rekorder (`/?timing`), Kopf-Vorschau (`/face.html`, nur lokal), Live-Check (`node tools/live-check.mjs`), Upload per Doppelklick (`tools\Online-aktualisieren.cmd`).

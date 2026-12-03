@@ -22,6 +22,28 @@ export const STYLES = {
     logo: '#dcea9e',
     string: '#eef5c9',
   },
+  // Wie die Figur auf hoffja.de: offenes Overshirt über weißem T-Shirt, graue Hose, weiße Sneaker, kein Hals.
+  // Der Kopf sitzt SINK Pixel tief im Rumpf und wirft darunter einen Schatten. Töne wie dort (PAL in body.js der Website).
+  overshirt: {
+    label: 'Overshirt',
+    sink: 4,
+    outline: '#101714',
+    skin: { base: '#f3c29b', shade: '#e3a87b', deep: '#c2875d', light: '#f8d6b8' },
+    top: { light: '#687d72', base: '#51645a', shade: '#3a4941', deep: '#27322c' },
+    far: { base: '#3f4f46', shade: '#2e3a33', deep: '#202924' },
+    tee: { base: '#ffffff', shade: '#cfd8d3', deep: '#a9b5ae' },
+    pants: { base: '#727b76', shade: '#555d59', deep: '#3c4340' },
+    pantsFar: { base: '#5c6460', shade: '#454c49', deep: '#313735' },
+    shoe: { base: '#ffffff', shade: '#cdd5d0', far: '#d2d9d5', sole: '#98a29c' },
+    emerald: '#10B981',
+    button: '#1b2420',
+  },
+}
+
+/** Kinn (Ansatz des Kopfs) in Spielfeld-Pixeln über dem Rumpf-Oberrand, oder null, wenn der Stil einen Hals hat. */
+export function sinkOf(style) {
+  const S = STYLES[style]
+  return S && S.sink ? S.sink / K : null
 }
 
 const R = (g, x, y, w, h, c) => {
@@ -159,10 +181,130 @@ function torso(g, lift, S, style) {
   R(g, 20, y0 - 1, 8, 1, SKIN.deep)
 }
 
+// ---------- Overshirt ----------
+// Glied wie auf hoffja.de: dunkle volle Breite, Mittelton eine Spalte schmaler, helle Spalte links.
+function limb3(g, x0, y0, x1, y1, w, [l, m, d]) {
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))))
+  for (let pass = 0; pass < 3; pass++)
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps
+      const x = Math.round(x0 + (x1 - x0) * t - w / 2)
+      const y = Math.round(y0 + (y1 - y0) * t - w / 2)
+      if (pass === 0) R(g, x, y, w, w, d)
+      else if (pass === 1) R(g, x, y, w - 1, w, m)
+      else if (l) R(g, x, y, 1, w, l)
+    }
+}
+
+function armO(g, sx, sy, hx, hy, back, S) {
+  const T = back ? S.far : S.top
+  limb3(g, sx, sy, hx, hy, 6, back ? [T.base, T.shade, T.deep] : [T.light, T.base, T.deep])
+  // Ärmelsaum, darunter die Hand
+  const x = Math.round(hx)
+  const y = Math.round(hy) + 2
+  R(g, x - 3, y - 1, 6, 1, T.deep)
+  const K2 = S.skin
+  R(g, x - 2, y, 5, 4, back ? K2.shade : K2.base)
+  R(g, x + 2, y, 1, 4, back ? K2.deep : K2.shade)
+  R(g, x - 1, y + 4, 3, 1, back ? K2.deep : K2.shade)
+  if (!back) R(g, x - 2, y, 1, 3, K2.light)
+}
+
+function legO(g, hx, hy, ax, ay, back, S) {
+  const Pn = back ? S.pantsFar : S.pants
+  limb3(g, hx, hy, ax, ay, 7, [Pn.base, Pn.shade, Pn.deep])
+  R(g, ax - 3, ay, 7, 1, Pn.deep)
+  // Sneaker von der Seite, Spitze nach rechts, Fersenkante smaragd
+  const Sh = S.shoe
+  const x = Math.round(ax) - 3
+  const y = Math.round(ay) + 1
+  R(g, x, y, 6, 2, back ? Sh.far : Sh.base)
+  R(g, x, y + 2, 10, 2, back ? Sh.far : Sh.base)
+  R(g, x + 9, y + 2, 1, 2, Sh.shade)
+  if (!back) R(g, x, y, 1, 1, S.emerald)
+  R(g, x - 1, y + 4, 11, 1, Sh.sole)
+}
+
+// Rumpf in Dreiviertelansicht, Blick nach rechts: Rücken im Licht, Brusttasche, Knopfleiste mit dem T-Shirt rechts der Mitte
+const OX0 = 12
+const OX1 = 35
+function torsoO(g, lift, S) {
+  const T = S.top
+  const W = S.tee
+  const y0 = 12 - lift
+  const y1 = 35
+  const h = y1 - y0 + 1
+  R(g, OX0, y0, OX1 - OX0 + 1, h, T.base)
+  // Schultern stehen links und rechts über den Rumpf hinaus, damit sie neben dem Kiefer hervorkommen
+  R(g, OX0 - 1, y0 + 1, 1, 9, T.base)
+  R(g, OX0 - 2, y0 + 2, 1, 7, T.light)
+  R(g, OX1 + 1, y0 + 1, 1, 9, T.deep)
+  R(g, OX1 + 2, y0 + 2, 1, 7, T.deep)
+  R(g, OX0, y0 + 2, 1, h - 3, T.light) // Rücken im Licht
+  R(g, OX0 + 1, y0 + 4, 1, 14, T.light)
+  R(g, OX1 - 5, y0, 6, h, T.shade) // Seite im Schatten
+  R(g, OX1, y0, 1, h, T.deep)
+  // T-Shirt zwischen den offenen Kanten
+  const tx = 25
+  R(g, tx - 1, y0, 1, h, T.deep)
+  R(g, tx, y0, 1, h, W.shade)
+  R(g, tx + 1, y0, 3, h, W.base)
+  R(g, tx + 4, y0, 1, h, T.deep)
+  // Kragen: Revers fällt vom Nacken schräg nach innen
+  for (let i = 0; i < 4; i++) {
+    R(g, tx - 4 + i, y0 + i, 2, 1, T.light)
+    R(g, tx - 2 + i, y0 + i, 1, 1, T.deep)
+  }
+  R(g, tx + 5, y0, 2, 2, T.deep)
+  // Brusttasche
+  R(g, 15, y0 + 9, 6, 5, T.deep)
+  R(g, 16, y0 + 10, 4, 1, T.light)
+  R(g, 16, y0 + 11, 4, 2, T.base)
+  // Knöpfe: einer smaragd, die anderen dunkel
+  R(g, tx + 5, y0 + 7, 1, 1, S.emerald)
+  R(g, tx + 5, y0 + 13, 1, 1, S.button)
+  R(g, tx + 5, y0 + 19, 1, 1, S.button)
+  // Saum
+  R(g, OX0, y1, OX1 - OX0 + 1, 1, T.deep)
+  R(g, tx, y1, 4, 1, W.shade)
+  // Schultern runden
+  for (const [x, y] of [[OX0, y0], [OX0 + 1, y0], [OX0, y0 + 1], [OX1, y0], [OX1 - 1, y0], [OX1, y0 + 1]]) g.clearRect(x, y, 1, 1)
+}
+
+// Schatten des Kopfs auf dem Rumpf: flacher Bogen unter dem Kinn, nur auf schon Gezeichnetem
+function headShadowO(g, lift, S) {
+  const cy = 12 - lift + S.sink - 2
+  const cx = 24
+  const rx = 10.5
+  const ry = 4.5
+  g.save()
+  g.globalCompositeOperation = 'source-atop'
+  g.fillStyle = 'rgba(16, 23, 20, 0.38)'
+  for (let y = Math.floor(cy); y < cy + ry; y++)
+    for (let x = Math.floor(cx - rx); x < cx + rx; x++) {
+      const dx = (x + 0.5 - cx) / rx
+      const dy = (y + 0.5 - cy) / ry
+      if (dx * dx + dy * dy < 1) g.fillRect(x, y, 1, 1)
+    }
+  g.restore()
+}
+
+function paintOvershirt(g, p, S, s) {
+  armO(g, ...s(p.arms.back), true, S)
+  legO(g, ...s(p.legs.back), true, S)
+  legO(g, ...s(p.legs.front), false, S)
+  torsoO(g, p.lift * K, S)
+  headShadowO(g, p.lift * K, S)
+  // Vorderer Arm setzt zwei Pixel weiter hinten an als beim klassischen Körper (wie auf hoffja.de)
+  const [sx, sy, hx, hy] = s(p.arms.front)
+  armO(g, sx - 2, sy, hx, hy, false, S)
+}
+
 /** Zeichnet eine Pose (Parameter in 1×-Koordinaten des klassischen Körpers) in doppelter Auflösung. */
 export function paintHD(g, p, style) {
   const S = STYLES[style]
   const s = (a) => a.map((v) => v * K)
+  if (style === 'overshirt') return paintOvershirt(g, p, S, s)
   arm(g, ...s(p.arms.back), true, S)
   leg(g, ...s(p.legs.back), true, S)
   leg(g, ...s(p.legs.front), false, S)
