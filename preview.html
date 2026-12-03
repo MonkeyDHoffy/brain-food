@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Avatar preview</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 20px; padding: 24px; background: #1b2030; color: #e9e6df;
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: 0.02em; }
+  canvas { width: min(480px, 90vw); aspect-ratio: 4 / 5; border-radius: 16px; background: radial-gradient(circle at 50% 40%, #3c4763, #232a3d); cursor: crosshair; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 560px; }
+  button {
+    font: inherit; padding: 8px 14px; border-radius: 999px; border: 1px solid #56617f; background: #2a3247; color: inherit; cursor: pointer;
+  }
+  button:hover { background: #36405a; }
+  button:focus-visible { outline: 2px solid #f2c14e; outline-offset: 2px; }
+  button[aria-pressed="true"] { background: #f2c14e; border-color: #f2c14e; color: #1b2030; }
+  p { margin: 0; font-size: 13px; color: #a9afc0; text-align: center; }
+  #error { color: #ff9a8a; }
+  kbd { font: inherit; padding: 1px 6px; border: 1px solid #56617f; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>Avatar preview</h1>
+<canvas id="stage" width="960" height="1200" aria-label="Animated avatar: photo head on a pixel body"></canvas>
+<div class="row">
+  <button id="talk" aria-pressed="false">Talk</button>
+  <button id="eyes" aria-pressed="true">Googly eyes</button>
+  <button id="wink">Wink</button>
+  <button id="wave">Wave</button>
+  <button id="flip">Flip</button>
+</div>
+<div class="row">
+  <button data-brow="flash">Flash</button>
+  <button data-brow="raise">Raise</button>
+  <button data-brow="wiggle">Wiggle</button>
+  <button data-brow="skeptic">Sceptic</button>
+  <button data-brow="happy">Happy</button>
+</div>
+<p>Move the pointer over the avatar to steer the eyes. Hold <kbd>Space</kbd> to talk, <kbd>W</kbd> winks, <kbd>G</kbd> toggles the eyes.</p>
+<p id="error" hidden>Could not load the head images. Open this file from the project root so that <code>public/char/</code> is next to it.</p>
+
+<script>
+// Standalone preview of the avatar. The head mirrors src/game/head.js; the numbers below come from
+// src/data/head.json (written by tools/align_head.py). Re-copy them if the head is rebuilt.
+// The body mirrors the 'hemd' style in src/game/bodyhd.js.
+const META = { width: 368, height: 568, upperCutY: 400, upperCutSpan: [56, 329], jawTopSpan: [58, 330], jawBottomY: 552 }
+const EYES = [{ x: 130, y: 244 }, { x: 251, y: 241 }]
+const BROWS = [{ x: 126, y: 194, out: -1 }, { x: 256, y: 190, out: 1 }]
+const EYE_R = 33, PUPIL_R = 14, BROW_LEN = 78, MAX_ANGLE = 0.34, MAX_LIFT = 10
+const H = META.height
+const CUT = META.upperCutY
+const CHIN = { x: (META.jawTopSpan[0] + META.jawTopSpan[1]) / 2, y: META.jawBottomY }
+const MOUTH_L = META.jawTopSpan[0] + 4, MOUTH_R = META.jawTopSpan[1] - 4
+const PIVOT = { x: META.upperCutSpan[0] + 18, y: CUT }
+
+const load = (src) => { const i = new Image(); i.src = src; i.onerror = () => (document.getElementById('error').hidden = false); return i }
+const upper = load('public/char/head_upper.png')
+const jaw = load('public/char/head_jaw.png')
+
+const st = {
+  open: 0, target: 0, prevOpen: 0, googly: true, facing: 1, look: { x: 0.15, y: 0.05 },
+  eyes: EYES.map(() => ({ x: 0, y: 4, vx: 0, vy: 0 })),
+  brows: BROWS.map(() => ({ lift: 0, v: 0, tilt: 0, tv: 0, arch: 0 })),
+  blink: 0, nextBlink: 2, waveT: 0, winkT: 0, winkLen: 0.7, gest: null, nextBrow: 2.5, talking: false, talkT: 0,
+}
+
+function browGoals(dt) {
+  const base = -st.open * 9
+  const goals = [{ lift: base, tilt: 0, arch: 0 }, { lift: base, tilt: 0, arch: 0 }]
+  const g = st.gest
+  if (g) {
+    g.t += dt
+    const t = g.t
+    let done = false
+    if (g.name === 'flash') { const up = t < 0.16 || (t > 0.3 && t < 0.48); goals.forEach((b) => (b.lift = up ? -36 : base)); done = t > 0.62 }
+    else if (g.name === 'raise') { goals.forEach((b) => (b.lift = -32)); done = t > 0.75 }
+    else if (g.name === 'wiggle') { const s = Math.sin(t * 22) * 16; goals[0].lift = -8 + s; goals[1].lift = -8 - s; done = t > 0.85 }
+    else if (g.name === 'skeptic') { goals[0].lift = 4; goals[0].tilt = -5; goals[1].lift = -34; goals[1].tilt = 6; done = t > 1.6 }
+    else if (g.name === 'happy') { goals.forEach((b) => { b.lift = -24; b.arch = 18 }); done = t > 1.4 }
+    if (done) st.gest = null
+  }
+  st.nextBrow -= dt
+  if (!st.gest && st.nextBrow <= 0) {
+    const r = Math.random()
+    st.gest = { name: st.talking ? (r < 0.45 ? 'happy' : r < 0.8 ? 'raise' : 'flash') : (r < 0.4 ? 'flash' : r < 0.7 ? 'wiggle' : 'happy'), t: 0 }
+    st.nextBrow = st.talking ? 2.2 + Math.random() * 2.5 : 4 + Math.random() * 4
+  }
+  return goals
+}
+
+function update(dt) {
+  // Mouth: syllable rhythm while talking
+  if (st.talking) {
+    st.talkT += dt
+    const syll = Math.abs(Math.sin(st.talkT * 11)) * (0.55 + 0.45 * Math.sin(st.talkT * 3.1 + 1))
+    st.target = Math.max(0, Math.min(1, syll * 1.1))
+  } else st.target = 0
+  const rate = st.target > st.open ? 30 : 18
+  st.open += (st.target - st.open) * (1 - Math.exp(-dt * rate))
+  const flap = (st.open - st.prevOpen) / Math.max(dt, 1e-3)
+  st.prevOpen = st.open
+
+  const maxOff = EYE_R - PUPIL_R - 4
+  st.eyes.forEach((e, i) => {
+    const tx = st.look.x * maxOff * (i ? 1.05 : 0.95)
+    const ty = st.look.y * maxOff
+    e.vx += ((tx - e.x) * 70 - e.vx * 7) * dt
+    e.vy += ((ty - e.y) * 70 - e.vy * 7 + 220 + flap * 18 * (i ? 1.1 : 0.9)) * dt
+    e.x += e.vx * dt
+    e.y += e.vy * dt
+    const d = Math.hypot(e.x, e.y)
+    if (d > maxOff) {
+      const nx = e.x / d, ny = e.y / d
+      e.x = nx * maxOff; e.y = ny * maxOff
+      const vn = e.vx * nx + e.vy * ny
+      if (vn > 0) { e.vx -= 1.6 * vn * nx; e.vy -= 1.6 * vn * ny }
+    }
+  })
+
+  const goals = browGoals(dt)
+  st.brows.forEach((b, i) => {
+    const gl = goals[i]
+    b.v += ((gl.lift - b.lift) * 320 - b.v * 17) * dt
+    b.lift += b.v * dt
+    b.tv += ((gl.tilt - b.tilt) * 260 - b.tv * 16) * dt
+    b.tilt += b.tv * dt
+    b.arch += (gl.arch - b.arch) * Math.min(1, dt * 10)
+  })
+
+  if (st.winkT > 0) st.winkT = Math.max(0, st.winkT - dt)
+  st.nextBlink -= dt
+  if (st.nextBlink <= 0) {
+    st.blink = 0.0001
+    st.nextBlink = Math.random() < 0.18 ? 0.35 : 2.2 + Math.random() * 4
+  }
+  if (st.blink > 0) { st.blink += dt / 0.16; if (st.blink >= 1) st.blink = 0 }
+}
+
+function lidPoint(x, y, a, lift) {
+  const dx = x - PIVOT.x, dy = y - PIVOT.y, c = Math.cos(-a), s = Math.sin(-a)
+  return { x: PIVOT.x + dx * c - dy * s, y: PIVOT.y + dx * s + dy * c - lift }
+}
+
+function drawMouth(g, a, lift) {
+  const tl = lidPoint(MOUTH_L, CUT - 1, a, lift), tr = lidPoint(MOUTH_R, CUT - 1, a, lift)
+  g.fillStyle = '#3a1416'
+  g.beginPath(); g.moveTo(MOUTH_L, CUT + 8); g.lineTo(MOUTH_R, CUT + 8); g.lineTo(tr.x, tr.y); g.lineTo(tl.x, tl.y); g.closePath(); g.fill()
+  if (st.open < 0.06) return
+  g.fillStyle = '#a5464c'
+  g.beginPath(); g.ellipse(CHIN.x + 10, CUT + 4, 70, 10 + st.open * 8, 0, Math.PI, 0); g.fill()
+  const p = [lidPoint(MOUTH_L + 34, CUT, a, lift), lidPoint(MOUTH_R - 34, CUT, a, lift), lidPoint(MOUTH_R - 34, CUT + 13, a, lift), lidPoint(MOUTH_L + 34, CUT + 13, a, lift)]
+  g.fillStyle = '#f3eee4'
+  g.beginPath(); g.moveTo(p[0].x, p[0].y); p.slice(1).forEach((q) => g.lineTo(q.x, q.y)); g.closePath(); g.fill()
+  g.strokeStyle = 'rgba(120,100,90,0.35)'; g.lineWidth = 1.5
+  for (let i = 1; i < 6; i++) {
+    const t = i / 6
+    g.beginPath()
+    g.moveTo(p[0].x + (p[1].x - p[0].x) * t, p[0].y + (p[1].y - p[0].y) * t)
+    g.lineTo(p[3].x + (p[2].x - p[3].x) * t, p[3].y + (p[2].y - p[3].y) * t)
+    g.stroke()
+  }
+}
+
+function drawBrows(g) {
+  st.brows.forEach((b, i) => {
+    const { x, y, out } = BROWS[i]
+    const half = BROW_LEN / 2
+    const ix = x - out * half, ox = x + out * half
+    const iy = y + b.lift - b.tilt, oy = y + b.lift + 6 + b.tilt * 0.6
+    const cx = x + out * 6, cy = Math.min(iy, oy) - 13 - b.arch
+    const path = () => { g.beginPath(); g.moveTo(ix, iy); g.quadraticCurveTo(cx, cy, ox, oy) }
+    g.lineCap = 'round'
+    g.strokeStyle = '#1d1d1b'; g.lineWidth = 28; path(); g.stroke()
+    g.strokeStyle = '#4a3020'; g.lineWidth = 20; path(); g.stroke()
+    g.strokeStyle = 'rgba(160,110,70,0.55)'; g.lineWidth = 4
+    g.beginPath(); g.moveTo(ix + out * 8, iy - 4); g.quadraticCurveTo(cx, cy - 4, ox - out * 12, oy - 5); g.stroke()
+  })
+}
+
+function drawEyes(g) {
+  const blink = st.blink > 0 ? Math.sin(st.blink * Math.PI) : 0
+  const w = st.winkT > 0 ? Math.min(1, (st.winkLen - st.winkT) / 0.08, st.winkT / 0.08) : 0
+  st.eyes.forEach((e, i) => {
+    const cover = i === 1 ? Math.max(blink, w) : blink
+    const { x, y } = EYES[i]
+    g.fillStyle = 'rgba(40,25,15,0.25)'
+    g.beginPath(); g.arc(x + 2, y + 4, EYE_R + 2, 0, Math.PI * 2); g.fill()
+    const grad = g.createRadialGradient(x - 8, y - 10, 4, x, y, EYE_R)
+    grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.75, '#f4f2ec'); grad.addColorStop(1, '#d9d5cb')
+    g.fillStyle = grad
+    g.beginPath(); g.arc(x, y, EYE_R, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#141414'
+    g.beginPath(); g.arc(x + e.x, y + e.y, PUPIL_R, 0, Math.PI * 2); g.fill()
+    g.fillStyle = 'rgba(255,255,255,0.9)'
+    g.beginPath(); g.arc(x + e.x - 5, y + e.y - 5, 4, 0, Math.PI * 2); g.fill()
+    if (cover > 0) {
+      g.save()
+      g.beginPath(); g.arc(x, y, EYE_R, 0, Math.PI * 2); g.clip()
+      g.fillStyle = '#e39072'
+      g.fillRect(x - EYE_R, y - EYE_R, EYE_R * 2, EYE_R * 2 * cover)
+      g.fillStyle = '#b96a55'
+      g.fillRect(x - EYE_R, y - EYE_R + EYE_R * 2 * cover - 3, EYE_R * 2, 3)
+      g.restore()
+    }
+    g.strokeStyle = '#1d1d1b'; g.lineWidth = 4
+    g.beginPath(); g.arc(x, y, EYE_R, 0, Math.PI * 2); g.stroke()
+    g.fillStyle = 'rgba(255,255,255,0.55)'
+    g.beginPath(); g.ellipse(x - 12, y - 16, 9, 5, -0.6, 0, Math.PI * 2); g.fill()
+  })
+}
+
+// ---- Body: white shirt, navy chinos, brown shoes (48×56 sprite pixels, two per game pixel) ----
+const SKIN = { base: '#e8b996', shade: '#d09a78', deep: '#b57d5d', light: '#f4cfb0' }
+const BODY = {
+  top: { base: '#f1f2f5', shade: '#d7dbe3', deep: '#b3b9c6', light: '#ffffff', rib: '#c6ccd7' },
+  pants: { base: '#2f3a55', shade: '#252e45', deep: '#1a2133', light: '#46557a', seam: '#252e45' },
+  shoe: { kind: 'leather', base: '#8c5431', light: '#b77a45', shade: '#6e4025', deep: '#4e2c18', back: '#5a341e', backDeep: '#3d2213', lace: '#ecdcc0', welt: '#d8b98b', sole: '#2a1b12' },
+  logo: '#27305a', button: '#9aa2b2',
+}
+const R = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h) }
+const stamp = (c, x, y, w, col) => { c.fillStyle = col; const o = Math.floor(w / 2); c.fillRect(Math.round(x) - o, Math.round(y) - o, w, w) }
+function limb(c, x0, y0, x1, y1, w, col) {
+  const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1)
+  for (let i = 0; i <= steps; i++) stamp(c, x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps, w, col)
+}
+function bodyArm(c, sx, sy, hx, hy, back) {
+  const T = BODY.top
+  limb(c, sx, sy, hx, hy, 7, back ? T.deep : T.shade)
+  limb(c, sx, sy, hx, hy, 5, back ? T.shade : T.base)
+  if (!back) limb(c, sx - 1, sy - 1, hx - 1, hy - 2, 1, T.light)
+  const cx = sx + (hx - sx) * 0.86, cy = sy + (hy - sy) * 0.86
+  stamp(c, cx, cy, 7, back ? T.deep : T.rib)
+  stamp(c, cx, cy, 3, T.shade)
+  const x = Math.round(hx), y = Math.round(hy) + 2
+  R(c, x - 2, y, 5, 5, back ? SKIN.shade : SKIN.base)
+  R(c, x - 2, y + 4, 5, 1, back ? SKIN.deep : SKIN.shade)
+  R(c, x + 2, y + 1, 1, 3, back ? SKIN.deep : SKIN.shade)
+  if (!back) R(c, x - 1, y, 2, 1, SKIN.light)
+}
+function bodyLeg(c, hx, hy, ax, ay, back) {
+  const Pn = BODY.pants, Sh = BODY.shoe
+  limb(c, hx, hy, ax, ay, 7, back ? Pn.deep : Pn.shade)
+  limb(c, hx, hy, ax, ay, 5, back ? Pn.shade : Pn.base)
+  if (!back) {
+    limb(c, hx + 2, hy + 1, ax + 2, ay - 2, 1, Pn.light)
+    limb(c, hx - 1, hy + 2, ax - 1, ay - 1, 1, Pn.seam)
+    R(c, hx + (ax - hx) * 0.45 + 1, hy + (ay - hy) * 0.45, 2, 2, Pn.light)
+  }
+  R(c, ax - 3, ay - 1, 7, 2, back ? Pn.deep : Pn.shade)
+  // Leather derby seen from the front: the toe points at the viewer, matching the frontal head
+  ax = Math.round(ax)
+  const y = Math.round(ay) + 1
+  const x = back ? ax - 4 : ax - 3 // eight pixels wide, widened outwards so a gap stays between the shoes
+  const main = Sh.base
+  const dark = Sh.shade
+  // Narrow shaft above the wider toe cap
+  R(c, x + 1, y, 6, 1, main)
+  R(c, x, y + 1, 8, 4, main)
+  // Shaded sides, toe-cap seam
+  R(c, x, y + 1, 1, 4, dark)
+  R(c, x + 7, y + 1, 1, 4, dark)
+  R(c, x + 1, y + 3, 6, 1, Sh.deep)
+  // Laces
+  R(c, x + 3, y, 2, 1, Sh.lace)
+  R(c, x + 3, y + 1, 2, 1, Sh.deep)
+  R(c, x + 3, y + 2, 2, 1, Sh.lace)
+  // Shine on the cap
+  R(c, x + 2, y + 4, 3, 1, Sh.light)
+  // Welt and sole
+  R(c, x, y + 5, 8, 1, Sh.welt)
+  R(c, x, y + 6, 8, 1, Sh.sole)
+}
+function bodyTorso(c, lift) {
+  const T = BODY.top, y0 = 12 - lift, y1 = 35, x0 = 14, x1 = 33, h = y1 - y0 + 1
+  R(c, x0, y0, x1 - x0 + 1, h, T.base)
+  R(c, x0, y0, 4, h, T.shade)
+  R(c, x0, y0, 2, h, T.deep)
+  R(c, x1 - 2, y0 + 2, 1, h - 6, T.light)
+  R(c, x1, y0 + 1, 1, h - 1, T.shade)
+  for (const [x, y] of [[x0, y0], [x0 + 1, y0], [x0, y0 + 1], [x1, y0], [x1 - 1, y0], [x1, y0 + 1]]) c.clearRect(x, y, 1, 1)
+  R(c, 19, y0 + 2, 10, 1, T.shade)
+  // Button placket, folds, chest logo
+  R(c, 24, y0 + 3, 1, h - 3, T.shade)
+  R(c, 25, y0 + 3, 1, h - 3, T.light)
+  for (let y = y0 + 7; y < y1 - 1; y += 5) R(c, 24, y, 1, 1, BODY.button)
+  R(c, 18, y0 + 6, 1, 4, T.shade); R(c, 19, y0 + 9, 1, 3, T.shade)
+  R(c, 29, y1 - 9, 1, 4, T.shade); R(c, 28, y1 - 6, 1, 3, T.shade); R(c, 20, y1 - 7, 1, 3, T.shade)
+  R(c, 29, y0 + 8, 2, 2, BODY.logo); R(c, 30, y0 + 7, 1, 1, BODY.logo)
+  // Open button-down collar
+  R(c, 22, y0, 5, 2, SKIN.base); R(c, 23, y0 + 2, 3, 1, SKIN.base); R(c, 24, y0 + 3, 1, 1, SKIN.shade); R(c, 22, y0, 1, 2, SKIN.shade)
+  R(c, 17, y0 - 1, 5, 3, T.light); R(c, 19, y0 + 2, 4, 1, T.light); R(c, 17, y0 + 2, 2, 1, T.deep); R(c, 19, y0 + 3, 4, 1, T.deep)
+  R(c, 27, y0 - 1, 5, 3, T.light); R(c, 26, y0 + 2, 4, 1, T.light); R(c, 30, y0 + 2, 2, 1, T.deep); R(c, 26, y0 + 3, 4, 1, T.deep)
+  R(c, 21, y0 + 2, 1, 1, BODY.button); R(c, 27, y0 + 2, 1, 1, BODY.button)
+  // Untucked hem
+  R(c, x0, y1, x1 - x0 + 1, 1, T.deep)
+  R(c, x0 + 2, y1 - 1, x1 - x0 - 3, 1, T.shade)
+  c.clearRect(x0, y1, 2, 1); c.clearRect(x1 - 1, y1, 2, 1)
+  // Neck
+  const ny = 6 - lift
+  R(c, 20, ny, 8, y0 - ny + 1, SKIN.base)
+  R(c, 20, ny, 2, y0 - ny + 1, SKIN.shade)
+  R(c, 20, y0 - 1, 8, 1, SKIN.deep)
+}
+function poseSpec(name, f) {
+  const legs = { back: [10, 17, 10, 22], front: [14, 17, 14, 22] }, hangBack = [8, 8, 6, 15]
+  if (name === 'talk') return { lift: 0, legs, arms: { back: hangBack, front: f === 0 ? [16, 8, 21, 11] : [16, 8, 20, 6] } }
+  if (name === 'wave') return { lift: 0, legs, arms: { back: hangBack, front: f === 0 ? [16, 8, 19, 0] : [16, 8, 21, 2] } }
+  return { lift: f, legs, arms: { back: [8, 8 - f, 6, 15 - f], front: [16, 8 - f, 18, 15 - f] } }
+}
+const sprites = new Map()
+function bodySprite(name, f) {
+  const key = name + f
+  if (sprites.has(key)) return sprites.get(key)
+  const cv = document.createElement('canvas')
+  cv.width = 48; cv.height = 56
+  const c = cv.getContext('2d')
+  const p = poseSpec(name, f), s = (a) => a.map((v) => v * 2)
+  bodyArm(c, ...s(p.arms.back), true)
+  bodyLeg(c, ...s(p.legs.back), true)
+  bodyLeg(c, ...s(p.legs.front), false)
+  bodyTorso(c, p.lift * 2)
+  bodyArm(c, ...s(p.arms.front), false)
+  // Dark outline around the silhouette
+  const d = c.getImageData(0, 0, 48, 56).data
+  const solid = (x, y) => x >= 0 && y >= 0 && x < 48 && y < 56 && d[(y * 48 + x) * 4 + 3] > 0
+  c.fillStyle = '#2a2722'
+  for (let y = 0; y < 56; y++)
+    for (let x = 0; x < 48; x++)
+      if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) c.fillRect(x, y, 1, 1)
+  const spr = { canvas: cv, lift: p.lift }
+  sprites.set(key, spr)
+  return spr
+}
+
+const canvas = document.getElementById('stage')
+const g = canvas.getContext('2d')
+const PX = 18 // canvas pixels per game pixel
+const HEAD_PX = 34 * PX // same head-to-body ratio as in the game
+const FEET_Y = canvas.height - 50
+const NECK = { x: canvas.width / 2, y: 0 }
+let clock = 0
+
+function draw() {
+  g.clearRect(0, 0, canvas.width, canvas.height)
+  // Body first, head on top of the neck
+  const pose = st.waveT > 0 ? 'wave' : st.talking ? 'talk' : 'idle'
+  const f = Math.floor(clock * (pose === 'wave' ? 3 : pose === 'talk' ? 1.25 : 1.4)) % 2
+  const spr = bodySprite(pose, f)
+  const top = FEET_Y - 26 * PX
+  NECK.y = top + (3 - spr.lift + 1.5) * PX
+  g.save()
+  g.imageSmoothingEnabled = false
+  g.translate(canvas.width / 2, 0)
+  g.scale(st.facing, 1)
+  g.drawImage(spr.canvas, -12 * PX, top, 24 * PX, 28 * PX)
+  g.restore()
+  g.imageSmoothingEnabled = true
+  if (!(upper.complete && jaw.complete && upper.naturalWidth && jaw.naturalWidth)) return
+  const k = HEAD_PX / H
+  const a = st.open * MAX_ANGLE, lift = st.open * MAX_LIFT
+  g.save()
+  g.translate(NECK.x, NECK.y)
+  g.scale(st.facing * k, k)
+  g.translate(-CHIN.x, -CHIN.y)
+  g.imageSmoothingQuality = 'high'
+  drawMouth(g, a, lift)
+  g.drawImage(jaw, 0, 0)
+  g.save()
+  g.translate(PIVOT.x, PIVOT.y - lift)
+  g.rotate(-a)
+  g.translate(-PIVOT.x, -PIVOT.y)
+  g.drawImage(upper, 0, 0)
+  if (st.googly) { drawEyes(g); drawBrows(g) }
+  g.restore()
+  g.restore()
+}
+
+let last = performance.now()
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000)
+  last = now
+  clock += dt
+  if (st.waveT > 0) st.waveT -= dt
+  update(dt)
+  draw()
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+
+// Controls
+const talkBtn = document.getElementById('talk')
+const eyesBtn = document.getElementById('eyes')
+const setTalk = (on) => { st.talking = on; talkBtn.setAttribute('aria-pressed', String(on)) }
+const toggleEyes = () => { st.googly = !st.googly; eyesBtn.setAttribute('aria-pressed', String(st.googly)) }
+const wink = () => { st.winkT = st.winkLen }
+talkBtn.onclick = () => setTalk(!st.talking)
+eyesBtn.onclick = toggleEyes
+document.getElementById('wink').onclick = wink
+document.getElementById('wave').onclick = () => (st.waveT = 1.6)
+document.getElementById('flip').onclick = () => (st.facing *= -1)
+document.querySelectorAll('[data-brow]').forEach((b) => (b.onclick = () => (st.gest = { name: b.dataset.brow, t: 0 })))
+
+let spaceHeld = false
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && !spaceHeld) { e.preventDefault(); spaceHeld = true; setTalk(true) }
+  if (e.code === 'KeyW') wink()
+  if (e.code === 'KeyG') toggleEyes()
+})
+addEventListener('keyup', (e) => { if (e.code === 'Space') { spaceHeld = false; setTalk(false) } })
+
+canvas.addEventListener('pointermove', (e) => {
+  const r = canvas.getBoundingClientRect()
+  let x = ((e.clientX - r.left) / r.width - 0.5) * 2 * st.facing
+  let y = ((e.clientY - r.top) / r.height - 0.35) * 2
+  const len = Math.hypot(x, y)
+  if (len > 1) { x /= len; y /= len }
+  st.look = { x, y }
+})
+canvas.addEventListener('pointerleave', () => (st.look = { x: 0.15, y: 0.05 }))
+</script>
+</body>
+</html>

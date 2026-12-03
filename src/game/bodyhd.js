@@ -22,6 +22,14 @@ export const STYLES = {
     logo: '#dcea9e',
     string: '#eef5c9',
   },
+  hemd: {
+    label: 'Hemd',
+    top: { base: '#f1f2f5', shade: '#d7dbe3', deep: '#b3b9c6', light: '#ffffff', rib: '#c6ccd7' },
+    pants: { base: '#2f3a55', shade: '#252e45', deep: '#1a2133', light: '#46557a', seam: '#252e45' },
+    shoe: { kind: 'leather', base: '#8c5431', light: '#b77a45', shade: '#6e4025', deep: '#4e2c18', back: '#5a341e', backDeep: '#3d2213', lace: '#ecdcc0', welt: '#d8b98b', sole: '#2a1b12' },
+    logo: '#27305a',
+    button: '#9aa2b2',
+  },
 }
 
 const R = (g, x, y, w, h, c) => {
@@ -62,6 +70,29 @@ function arm(g, sx, sy, hx, hy, back, S) {
   if (!back) R(g, x - 1, y, 2, 1, SKIN.light)
 }
 
+// Lederschuh (Derby) von vorn: Die Spitze zeigt zum Betrachter, passend zum frontalen Kopf
+function leatherShoe(g, ax, y, back, Sh) {
+  const x = back ? ax - 4 : ax - 3 // acht Pixel breit, nach außen verbreitert, damit zwischen den Schuhen eine Fuge bleibt
+  const main = Sh.base
+  const dark = Sh.shade
+  // Silhouette: schmaler Schaft, darunter die breitere, runde Kappe
+  R(g, x + 1, y, 6, 1, main)
+  R(g, x, y + 1, 8, 4, main)
+  // Seiten im Schatten, Kappennaht quer
+  R(g, x, y + 1, 1, 4, dark)
+  R(g, x + 7, y + 1, 1, 4, dark)
+  R(g, x + 1, y + 3, 6, 1, Sh.deep)
+  // Schnürung: zwei helle Querriegel über der Zunge
+  R(g, x + 3, y, 2, 1, Sh.lace)
+  R(g, x + 3, y + 1, 2, 1, Sh.deep)
+  R(g, x + 3, y + 2, 2, 1, Sh.lace)
+  // Glanz auf der Kappe
+  R(g, x + 2, y + 4, 3, 1, Sh.light)
+  // Rahmen und Sohle
+  R(g, x, y + 5, 8, 1, Sh.welt)
+  R(g, x, y + 6, 8, 1, Sh.sole)
+}
+
 function leg(g, hx, hy, ax, ay, back, S) {
   const Pn = S.pants
   limb(g, hx, hy, ax, ay, 7, back ? Pn.deep : Pn.shade)
@@ -79,6 +110,7 @@ function leg(g, hx, hy, ax, ay, back, S) {
   const Sh = S.shoe
   const x = Math.round(ax) - 3
   const y = Math.round(ay) + 1
+  if (Sh.kind === 'leather') return leatherShoe(g, Math.round(ax), y, back, Sh)
   R(g, x, y + 1, 10, 4, back ? Sh.back : Sh.base)
   R(g, x + 1, y, 6, 1, back ? Sh.back : Sh.base)
   g.clearRect(x + 9, y + 1, 1, 1)
@@ -124,6 +156,36 @@ function torso(g, lift, S, style) {
     // Rundkragen
     R(g, 18, y0, 12, 2, T.rib)
     R(g, 19, y0 + 1, 10, 1, T.shade)
+  } else if (style === 'hemd') {
+    // Weißes Oxford-Hemd: Knopfleiste, offener Kragen, kleines Logo auf der Brust
+    R(g, 24, y0 + 3, 1, h - 3, T.shade)
+    R(g, 25, y0 + 3, 1, h - 3, T.light)
+    for (let y = y0 + 7; y < y1 - 1; y += 5) R(g, 24, y, 1, 1, S.button)
+    // Falten: an der Schulter hinten, in der Taille vorn
+    R(g, 18, y0 + 6, 1, 4, T.shade)
+    R(g, 19, y0 + 9, 1, 3, T.shade)
+    R(g, 29, y1 - 9, 1, 4, T.shade)
+    R(g, 28, y1 - 6, 1, 3, T.shade)
+    R(g, 20, y1 - 7, 1, 3, T.shade)
+    // Logo (im Foto dunkelblau auf der Brust)
+    R(g, 29, y0 + 8, 2, 2, S.logo)
+    R(g, 30, y0 + 7, 1, 1, S.logo)
+    // Offener Kragen: Hautdreieck, darüber die beiden Kragenecken
+    R(g, 22, y0, 5, 2, SKIN.base)
+    R(g, 23, y0 + 2, 3, 1, SKIN.base)
+    R(g, 24, y0 + 3, 1, 1, SKIN.shade)
+    R(g, 22, y0, 1, 2, SKIN.shade)
+    R(g, 17, y0 - 1, 5, 3, T.light)
+    R(g, 19, y0 + 2, 4, 1, T.light)
+    R(g, 17, y0 + 2, 2, 1, T.deep)
+    R(g, 19, y0 + 3, 4, 1, T.deep)
+    R(g, 27, y0 - 1, 5, 3, T.light)
+    R(g, 26, y0 + 2, 4, 1, T.light)
+    R(g, 30, y0 + 2, 2, 1, T.deep)
+    R(g, 26, y0 + 3, 4, 1, T.deep)
+    // Kragenknöpfe (Button-down)
+    R(g, 21, y0 + 2, 1, 1, S.button)
+    R(g, 27, y0 + 2, 1, 1, S.button)
   } else {
     // Kapuze hinter dem Hals
     R(g, 16, y0 - 2, 16, 4, T.deep)
@@ -148,9 +210,17 @@ function torso(g, lift, S, style) {
     R(g, lx + 1, ly + 1, 1, 2, T.shade)
     R(g, lx + 3, ly + 2, 1, 1, T.shade)
   }
-  // Bündchen unten
-  R(g, x0, y1 - 2, x1 - x0 + 1, 3, T.rib)
-  for (let x = x0 + 1; x < x1; x += 2) R(g, x, y1 - 2, 1, 3, T.deep)
+  if (style === 'hemd') {
+    // Hemd hängt über der Hose: glatter, leicht geschwungener Saum
+    R(g, x0, y1, x1 - x0 + 1, 1, T.deep)
+    R(g, x0 + 2, y1 - 1, x1 - x0 - 3, 1, T.shade)
+    g.clearRect(x0, y1, 2, 1)
+    g.clearRect(x1 - 1, y1, 2, 1)
+  } else {
+    // Bündchen unten
+    R(g, x0, y1 - 2, x1 - x0 + 1, 3, T.rib)
+    for (let x = x0 + 1; x < x1; x += 2) R(g, x, y1 - 2, 1, 3, T.deep)
+  }
 
   // Hals
   const ny = 6 - lift

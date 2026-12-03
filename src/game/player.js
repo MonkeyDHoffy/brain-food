@@ -20,7 +20,7 @@ const HALF_W = 5
 export class Player {
   constructor(base) {
     this.head = new Head(base)
-    // Körperstil: 'classic' | 'strick' | 'hoodie' (Taste K), gemerkt im Browser
+    // Körperstil: 'classic' | 'strick' | 'hoodie' | 'hemd' (Taste K), gemerkt im Browser
     let saved = null
     try {
       saved = localStorage.getItem('bf-body')
