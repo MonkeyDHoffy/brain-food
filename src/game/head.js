@@ -11,11 +11,11 @@ const CUT = meta.upperCutY
 const MOUTH_L = meta.jawTopSpan[0] + 4
 const MOUTH_R = meta.jawTopSpan[1] - 4
 const PIVOT = { x: meta.upperCutSpan[0] + 18, y: CUT } // Hinterkopf (Blick nach rechts)
-const EYES = [{ x: 136, y: 248 }, { x: 263, y: 254 }]
+const EYES = [{ x: 130, y: 244 }, { x: 251, y: 241 }]
 const EYE_R = 33
 const PUPIL_R = 14
 // Augenbrauen: Mitte, Länge; out = Richtung des äußeren Endes
-const BROWS = [{ x: 132, y: 197, out: -1 }, { x: 268, y: 202, out: 1 }]
+const BROWS = [{ x: 126, y: 194, out: -1 }, { x: 256, y: 190, out: 1 }]
 const BROW_LEN = 78
 const MAX_ANGLE = 0.34 // rad, etwa 19°
 const MAX_LIFT = 10
@@ -349,9 +349,9 @@ export class Head {
         g.beginPath()
         g.arc(x, y, EYE_R, 0, Math.PI * 2)
         g.clip()
-        g.fillStyle = '#dcae8b'
+        g.fillStyle = '#e39072'
         g.fillRect(x - EYE_R, y - EYE_R, EYE_R * 2, EYE_R * 2 * blinkCover)
-        g.fillStyle = '#b98666'
+        g.fillStyle = '#b96a55'
         g.fillRect(x - EYE_R, y - EYE_R + EYE_R * 2 * blinkCover - 3, EYE_R * 2, 3)
         g.restore()
       }

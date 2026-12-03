@@ -184,7 +184,7 @@ addEventListener('keydown', (e) => {
     world.player.head.googly = !world.player.head.googly
     ui.toast(world.player.head.googly ? 'Kulleraugen an' : 'Kulleraugen aus')
   } else if (c === 'KeyK') {
-    // Körperstil durchschalten: Klassik → Strick → Hoodie
+    // Körperstil durchschalten: Klassik → Strick → Hoodie → Hemd
     const p = world.player
     p.style = BODY_STYLES[(BODY_STYLES.indexOf(p.style) + 1) % BODY_STYLES.length]
     try {
