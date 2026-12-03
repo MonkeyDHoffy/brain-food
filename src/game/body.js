@@ -2,7 +2,7 @@
 // Jede Pose wird einmal in eine kleine Leinwand (24×28 px) gemalt, automatisch umrandet und zwischengespeichert.
 // Ursprung: Füße bei y = FEET, Körpermitte bei x = CX. Gezeichnet wird mit Blick nach rechts.
 import { P } from './palette.js'
-import { paintHD, STYLES, HD_W, HD_H } from './bodyhd.js'
+import { paintHD, STYLES, HD_W, HD_H, sinkOf } from './bodyhd.js'
 
 export const BODY_W = 24
 export const BODY_H = 28
@@ -61,7 +61,7 @@ function torso(g, lift) {
   g.fillRect(10, y0 - 1, 4, 1)
 }
 
-function outline(c) {
+function outline(c, color = P.outline) {
   const g = c.getContext('2d')
   const img = g.getImageData(0, 0, c.width, c.height)
   const d = img.data
@@ -72,7 +72,7 @@ function outline(c) {
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++)
       if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) out.push([x, y])
-  g.fillStyle = P.outline
+  g.fillStyle = color
   for (const [x, y] of out) g.fillRect(x, y, 1, 1)
 }
 
@@ -118,7 +118,7 @@ function poseSpec(name, f) {
 
 /**
  * Liefert die fertige Pose als Leinwand plus Ankerpunkt des Halses (in Spielfeld-Pixeln).
- * style: 'classic' (24×28, einfache Pixel) oder ein 64-Bit-Stil aus bodyhd.js ('strick', 'hoodie') mit
+ * style: 'classic' (24×28, einfache Pixel) oder ein 64-Bit-Stil aus bodyhd.js ('strick', 'hoodie', 'overshirt') mit
  * doppelter Pixeldichte – scale = 2 heißt: zwei Sprite-Pixel pro Spielfeld-Pixel.
  */
 export function bodySprite(name = 'idle', frame = 0, style = 'classic') {
@@ -139,8 +139,11 @@ export function bodySprite(name = 'idle', frame = 0, style = 'classic') {
     torso(g, p.lift)
     arm(g, ...p.arms.front, false)
   }
-  outline(c)
-  s = { canvas: c, neckX: 12, neckY: NECK_TOP - p.lift, scale: hd ? 2 : 1 }
+  outline(c, (hd && hd.outline) || P.outline)
+  // Ohne Hals sitzt das Kinn im Rumpf: Rumpf-Oberkante (6) plus sink. Der Aufrufer setzt den Kopf 1,5 tiefer an.
+  const sink = hd ? sinkOf(style) : null
+  const neckY = sink === null ? NECK_TOP - p.lift : 6 - p.lift + sink - 1.5
+  s = { canvas: c, neckX: 12, neckY, scale: hd ? 2 : 1 }
   cache.set(key, s)
   return s
 }

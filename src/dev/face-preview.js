@@ -57,7 +57,7 @@ document.getElementById('jump').onclick = jump
 document.getElementById('eyes').onclick = toggleEyes
 document.getElementById('mouth').oninput = (e) => (manual = e.target.value / 100)
 const BROWS = ['flash', 'raise', 'wiggle', 'skeptic', 'happy']
-let bodyStyle = 'strick'
+let bodyStyle = 'overshirt'
 document.querySelectorAll('[data-body]').forEach((b) => (b.onclick = () => (bodyStyle = b.dataset.body)))
 document.querySelectorAll('[data-brow]').forEach((b) => (b.onclick = () => head.brow(b.dataset.brow)))
 addEventListener('keydown', (e) => {

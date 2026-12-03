@@ -2,7 +2,7 @@
 // Der Körper wird in die Pixelwelt gezeichnet, der Fotokopf danach in voller Auflösung.
 import { bodySprite, CX, FEET, BODY_STYLES } from './body.js'
 
-export const DEFAULT_BODY = 'strick'
+export const DEFAULT_BODY = 'overshirt'
 import { Head } from './head.js'
 import { FLOOR, LW, BUTTON } from './rooms.js'
 import { input } from '../engine/input.js'
@@ -20,10 +20,11 @@ const HALF_W = 5
 export class Player {
   constructor(base) {
     this.head = new Head(base)
-    // Körperstil: 'classic' | 'strick' | 'hoodie' (Taste K), gemerkt im Browser
+    // Körperstil: 'classic' | 'strick' | 'hoodie' | 'overshirt' (Taste K), gemerkt im Browser.
+    // Neuer Schlüssel seit dem Overshirt, damit eine alte Wahl den neuen Standard nicht verdeckt.
     let saved = null
     try {
-      saved = localStorage.getItem('bf-body')
+      saved = localStorage.getItem('bf-body2')
     } catch {}
     this.style = BODY_STYLES.includes(saved) ? saved : DEFAULT_BODY
     this.reset(60)
